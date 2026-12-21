@@ -1,5 +1,5 @@
 name: flutter_hbb
-description: Your Remote Desktop Software
+description: CiaDesk - Remote Desktop Software
 
 # The following line prevents the package from being accidentally published to
 # pub.dev using `pub publish`. This is preferred for private packages.
@@ -140,6 +140,7 @@ flutter_icons:
   ios: true
   windows:
     generate: true
+    image_path: "assets/branding/ciadesk-logo.png"
   macos:
     image_path: "../res/mac-icon.png"
     generate: true
