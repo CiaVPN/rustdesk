@@ -62,6 +62,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     for (const auto& argument : command_line_arguments) {
       args_str += (argument + " ");
     }
+    // std::cout << "RustDesk [" << args_str << "], core returns false, exiting without launching Flutter app." << std::endl;
     return EXIT_SUCCESS;
   }
   std::vector<std::string> rust_args(c_args, c_args + args_len);
@@ -71,6 +72,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   bool is_disable_installation =
       rustdesk_is_disable_installation && rustdesk_is_disable_installation() != 0;
   const auto installParam = std::string("--install");
+  // Flutter reads the original process command line, not only rust_args, so
+  // remove the `--install` injected by the portable wrapper here as well. This
+  // also lets `no-install.exe` continue as a portable app when installation is
+  // disabled. See: https://github.com/rustdesk/rustdesk-server-pro/issues/991#issuecomment-4978376890
   if (is_disable_installation) {
     command_line_arguments.erase(
         std::remove(command_line_arguments.begin(),
@@ -91,6 +96,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Uri links dispatch
   HWND hwnd = ::FindWindowW(getWindowClassName(), app_name.c_str());
   if (hwnd != NULL) {
+    // Allow multiple flutter instances when being executed by parameters
+    // contained in whitelists.
     bool allow_multiple_instances = false;
     for (auto& whitelist_param : parameters_white_list) {
       allow_multiple_instances =
@@ -101,13 +108,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     }
     if (!allow_multiple_instances) {
       if (!command_line_arguments.empty()) {
+        // The process launched by the browser owns the foreground permission.
+        // Transfer it to the existing RustDesk process before dispatching the
+        // URI so that it can bring an existing session to the foreground.
         DWORD pid = 0;
         ::GetWindowThreadProcessId(hwnd, &pid);
         if (pid != 0) {
           ::AllowSetForegroundWindow(pid);
         }
+        // Dispatch command line arguments
         DispatchToUniLinksDesktop(hwnd);
       } else {
+        // Not called with arguments, or just open the app shortcut on desktop.
+        // So we just show the main window instead.
         ::ShowWindow(hwnd, SW_NORMAL);
         ::SetForegroundWindow(hwnd);
       }
@@ -115,14 +128,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     }
   }
 
+  // Attach to console when present (e.g., 'flutter run') or create a
+  // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent())
   {
     CreateAndAttachConsole();
   }
 
+  // Initialize COM, so that it is available for use in the library and/or
+  // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   flutter::DartProject project(L"data");
+  // connection manager hide icon from taskbar
   bool is_cm_page = false;
   auto cmParam = std::string("--cm");
   if (!command_line_arguments.empty() && command_line_arguments.front().compare(0, cmParam.size(), cmParam.c_str()) == 0) {
@@ -138,13 +156,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   FlutterWindow window(project);
 
+  // Get primary monitor's work area.
   Win32Window::Point workarea_origin(0, 0);
   Win32Window::Size workarea_size(0, 0);
+
   Win32Desktop::GetWorkArea(workarea_origin, workarea_size);
 
+  // Compute window bounds for default main window position: (10, 10) x(800, 600)
   Win32Window::Point relative_origin(10, 10);
+
   Win32Window::Point origin(workarea_origin.x + relative_origin.x, workarea_origin.y + relative_origin.y);
   Win32Window::Size size(800u, 600u);
+
+  // Fit the window to the monitor's work area.
   Win32Desktop::FitToWorkArea(origin, size);
 
   std::wstring window_title;
@@ -156,7 +180,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     window_title = app_name;
   }
   if (!window.CreateAndShow(window_title, origin, size, !is_cm_page)) {
-    return EXIT_FAILURE;
+      return EXIT_FAILURE;
   }
-  return window.Run();
+  window.SetQuitOnClose(true);
+
+  ::MSG msg;
+  while (::GetMessage(&msg, nullptr, 0, 0))
+  {
+    ::TranslateMessage(&msg);
+    ::DispatchMessage(&msg);
+  }
+
+  ::CoUninitialize();
+  return EXIT_SUCCESS;
 }
