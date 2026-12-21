@@ -140,6 +140,7 @@ flutter_icons:
   ios: true
   windows:
     generate: true
+    image_path: "assets/branding/ciadesk-logo.png"
   macos:
     image_path: "../res/mac-icon.png"
     generate: true
