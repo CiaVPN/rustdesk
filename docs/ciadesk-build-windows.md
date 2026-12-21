@@ -32,6 +32,16 @@ For a new contributor, create a feature branch instead of committing directly to
 
 Do not mix a newer Flutter SDK with the checked-in lockfile unless the lockfile and generated bridge are intentionally updated and tested.
 
+## Generate the Windows icon
+
+The Windows launcher icon is configured to use `flutter/assets/branding/ciadesk-logo.png`. From the `flutter` directory, regenerate the platform icon resources after changing the logo:
+
+```bat
+dart run flutter_launcher_icons
+```
+
+Review the generated `windows/runner/resources/app_icon.ico` before committing it. Do not regenerate Android, iOS, macOS, or Linux icons as part of this Windows-only milestone.
+
 ## Build
 
 Use the repository's upstream Windows build procedure after all prerequisites are installed. The expected branded executable name is:
