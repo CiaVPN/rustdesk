@@ -54,27 +54,58 @@ Do not silently replace upstream defaults with an unverified public server. Ship
 
 Continue using the existing RustDesk engine for transport, peer identity, encryption, capture, input, and file transfer. Product-specific UI code should call the existing FFI boundary rather than reimplementing networking or cryptography in Dart.
 
-## 4. Server configuration
+## 4. Free-first hybrid server architecture
 
-Use the standard RustDesk server components:
+**Decision:** Cloudflare Workers Free is the control plane; Wispbyte is a candidate host for RustDesk OSS data-plane services, pending a mandatory networking test. No paid service is assumed.
 
-- `hbbs`: rendezvous, ID registration, and connection coordination.
-- `hbbr`: relay when a direct peer-to-peer path cannot be established.
+```text
+                         HTTPS / JSON
+CiaDesk clients  ------------------------------> Cloudflare Worker
+       |                                         /  healthz
+       |                                         /  v1/servers
+       |
+       | RustDesk rendezvous (TCP + UDP)
+       +---------------------------------------> Wispbyte hbbs
+       |
+       | Direct encrypted peer session (preferred)
+       +<======================================> Remote peer
+       |
+       | Fallback only when direct P2P fails
+       +---------------------------------------> Wispbyte hbbr
+```
 
-Configuration should expose, validate, and persist:
+### Cloudflare Worker (control plane only)
 
-1. ID/rendezvous server host.
-2. Relay server host.
-3. Server public key.
-4. Optional API host only when the selected deployment requires it.
+The initial implementation lives in `server/cloudflare-worker/`.
 
-Validation rules:
+- `GET /healthz`: service health and deployment status.
+- `GET /v1/servers`: public ID host, relay host, and server public key.
+- Return `mode: not_configured` until the host, relay, and public key have all been verified and supplied.
+- Do not store private keys, passwords, peer credentials, or session data in the Worker.
+- Do not proxy screen, audio, input, or file-transfer streams through the Worker.
 
-- Require a valid host or IP and reject malformed values.
-- Treat the public key as security-critical; never silently discard or auto-replace it.
-- Explain whether a session is direct or relayed.
-- Never embed private server keys or credentials in the client repository.
-- A free hosting tier is suitable only for evaluation after checking UDP/TCP support, ports, bandwidth, sleep policy, and terms. Do not promise production reliability from a free tier.
+### Wispbyte (conditional data plane)
+
+Wispbyte must not be treated as a VPS until its free-plan capabilities are verified. Before deploying `hbbs` and `hbbr`, confirm that the plan permits long-running custom Rust binaries or compatible containers, persistent key storage, public inbound TCP and UDP, and the required ports. The minimum core set is TCP 21115, TCP 21116, TCP 21117, and UDP 21116; WebSocket ports are not needed for the native desktop client unless that feature is deliberately added.
+
+If Wispbyte does not provide the required UDP/TCP exposure or persistent runtime, it cannot host a complete RustDesk OSS server. Do not attempt to fake UDP support by routing the media plane through a normal HTTP Worker. Keep the Worker in `not_configured` mode until a free compatible host is available.
+
+### Latency and bandwidth policy
+
+- Always prefer RustDesk direct peer-to-peer sessions when possible.
+- Use `hbbr` only when direct connectivity fails.
+- Keep the control-plane Worker geographically and logically separate from the high-bandwidth data path.
+- A free relay is a best-effort fallback; it cannot guarantee low latency or sustained throughput.
+- Expose direct-versus-relayed state in the client so users can understand performance.
+
+### Free-tier availability and security gates
+
+- Verify provider terms, public TCP/UDP port mapping, outbound bandwidth, CPU/RAM limits, sleep/restart policy, and persistent storage before production use.
+- Generate the server key pair on the host and back it up securely; only the public key belongs in client configuration.
+- Never commit private keys, tokens, passwords, or credentials.
+- Do not advertise a server as production-ready until external network tests and a direct/relay connection test pass.
+
+Implementation and deployment notes: [Cloudflare Worker README](../server/cloudflare-worker/README.md).
 
 ## 5. Local data and privacy
 
@@ -121,10 +152,11 @@ Do not label a build stable until the Windows build and smoke tests have actuall
 | 0 | Fork identity and baseline | Existing branding PR reviewed; upstream license retained |
 | 1 | Windows icon and product surfaces | Logo appears in generated Windows app icon; executable metadata verified |
 | 2 | Windows CI/build | Reproducible x64 artifact and successful smoke test |
-| 3 | Server settings | ID, relay, and key configurable and validated |
-| 4 | CiaDesk UI | Distinct Windows home/connect/settings experience |
-| 5 | Installer and updates | Upgrade/uninstall tested; signed release process documented |
-| 6 | Public release | Source, notices, checksums, and release notes published |
+| 3 | Free-first server control plane | Worker endpoints deployed and tested; Wispbyte port/runtime gate passed |
+| 4 | Server settings | ID, relay, and key configurable and validated |
+| 5 | CiaDesk UI | Distinct Windows home/connect/settings experience |
+| 6 | Installer and updates | Upgrade/uninstall tested; signed release process documented |
+| 7 | Public release | Source, notices, checksums, and release notes published |
 
 ## 9. Upstream maintenance
 
