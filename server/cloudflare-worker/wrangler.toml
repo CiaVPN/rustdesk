@@ -1,0 +1,14 @@
+name = "ciadesk-control-plane"
+main = "src/index.ts"
+compatibility_date = "2026-12-22"
+workers_dev = true
+
+[vars]
+CIADESK_ENV = "production"
+CIADESK_WISPBYTE_STATUS = "unverified"
+
+# Configure these only after Wispbyte networking has been verified.
+# Never put private keys or passwords in this file.
+# CIADESK_ID_SERVER = "id.example.net"
+# CIADESK_RELAY_SERVER = "relay.example.net"
+# CIADESK_PUBLIC_KEY = "..."
