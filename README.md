@@ -1,8 +1,14 @@
 # CiaDesk
 
+<p align="center">
+  <img src="flutter/assets/branding/ciadesk-logo.png" alt="CiaDesk logo" width="180">
+</p>
+
+<p align="center"><strong>Remote desktop, with your own infrastructure.</strong></p>
+
 **CiaDesk** is a Windows-first remote desktop client based on [RustDesk](https://github.com/rustdesk/rustdesk).
 
-Connect to your own devices, provide remote support with the device owner's permission, and keep control of your connection infrastructure.
+Connect to your own devices and provide remote support only with the device owner's permission.
 
 - **Product:** CiaDesk
 - **Maintainer:** [@Ciahshi](https://t.me/Ciahshi)
@@ -12,27 +18,26 @@ Connect to your own devices, provide remote support with the device owner's perm
 
 ## Project status
 
-CiaDesk is at the initial branding and integration stage. The remote desktop engine and Flutter application are inherited from RustDesk; this repository is being adapted incrementally. A branded README or executable metadata does not mean that a new UI, custom rendezvous server, or installer is already complete.
+CiaDesk is in active fork-integration work. The remote desktop engine and Flutter application are inherited from RustDesk and are being adapted incrementally. The current draft includes initial project identity and Windows executable metadata; the distinct UI, installer identity, server defaults, and update infrastructure are not yet complete.
+
+See [the architecture and implementation plan](docs/ciadesk-architecture.md) and [Windows build guide](docs/ciadesk-build-windows.md).
 
 ## Planned milestones
 
-1. Apply CiaDesk product identity to the Windows desktop build.
+1. Apply CiaDesk identity to the Windows application icon and product surfaces.
 2. Build and smoke-test the Windows x64 client.
-3. Add a clearly documented CiaDesk rendezvous/relay configuration.
-4. Design and implement a distinct CiaDesk interface while preserving upstream functionality.
-5. Publish reproducible builds and source for each release.
+3. Add transparent, validated rendezvous/relay server settings.
+4. Implement a distinct CiaDesk Windows interface while preserving upstream functionality.
+5. Publish reproducible builds, source, notices, and checksums.
 
 ## Build
 
-Follow the upstream Windows build guide and its exact dependency requirements:
-
-- [RustDesk Windows build instructions](https://rustdesk.com/docs/en/dev/build/windows/)
-- [RustDesk upstream source](https://github.com/rustdesk/rustdesk)
+Follow the repository's [Windows build guide](docs/ciadesk-build-windows.md) and the exact dependency versions pinned by CI.
 
 The Flutter package name remains `flutter_hbb` for now because it is referenced throughout the Dart source and generated bridge code. Renaming it is a separate migration, not a safe branding-only edit.
 
 ## Attribution and license
 
-CiaDesk is a modified derivative of RustDesk. RustDesk is licensed under AGPL-3.0. This project retains the upstream license and notices; changes and distributed builds must comply with AGPL-3.0, including the applicable source-code availability requirements.
+CiaDesk is a modified derivative of RustDesk. RustDesk is licensed under AGPL-3.0. This project retains the upstream license and notices; changes and distributed builds must comply with AGPL-3.0, including applicable source-code availability requirements.
 
 CiaDesk is an independent community project and is not affiliated with or endorsed by the RustDesk developers.
